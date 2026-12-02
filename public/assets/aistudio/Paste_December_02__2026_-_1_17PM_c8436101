@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نظام السابعة | نقطة بيع وفوترة إلكترونية متوافقة مع هيئة الزكاة</title>
+<meta name="description" content="نظام نقاط بيع وفواتير ومخزون ومحاسبة، مربوط بمنصة فاتورة (ZATCA) وضريبة القيمة المضافة 15%.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --green:#0b4a33; --green-2:#13694a; --leaf:#58b88b; --deep:#06281c; --mint:#e3f2e9; --paper:#f8faf6; --white:#fff;
+  --ink:#10231b; --muted:#566a60; --amber:#c9620f; --line:#d9e5dd;
+  --font:"Tajawal","Segoe UI",Tahoma,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--paper);color:var(--ink);line-height:1.8;font-size:1.05rem;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.sec{padding:96px 0}
+.s-paper{background:var(--paper)} .s-white{background:var(--white)} .s-mint{background:var(--mint)}
+h1,h2,h3{font-weight:800}
+h2{font-size:clamp(1.8rem,3.4vw,2.5rem);line-height:1.4;color:var(--green);max-width:18em}
+.sec-lead{color:var(--muted);max-width:34em;margin-top:10px}
+.head{margin-bottom:48px}
+
+.btn{display:inline-flex;align-items:center;gap:8px;font:700 1.05rem var(--font);padding:12px 26px;border-radius:12px;border:1.5px solid transparent;cursor:pointer;transition:background .2s,border-color .2s}
+.btn-primary{background:var(--green);color:#fff}
+.btn-primary:hover{background:var(--green-2)}
+.btn-ghost{border-color:var(--line);color:var(--ink)}
+.btn-ghost:hover{border-color:var(--green)}
+.btn-light{background:#fff;color:var(--green)}
+.btn-light:hover{background:var(--mint)}
+.btn-line{border-color:rgba(255,255,255,.35);color:#fff}
+.btn-line:hover{border-color:#fff}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+
+/* ===== NAV + HERO (unchanged) ===== */
+.nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0;gap:16px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:1.4rem;color:var(--green)}
+.brand i{width:40px;height:40px;border-radius:10px;background:var(--green);color:var(--paper);display:grid;place-items:center;font-style:normal;font-size:1.3rem}
+.nav ul{display:flex;gap:28px;list-style:none;padding:0;color:var(--muted);font-weight:500}
+.nav ul a:hover{color:var(--green)}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center;padding:48px 0 88px}
+.trial{display:inline-block;font-size:.9rem;font-weight:700;color:var(--amber);border:1px solid rgba(201,98,15,.4);border-radius:999px;padding:2px 14px;margin-bottom:20px}
+h1{font-size:clamp(2.3rem,5vw,3.8rem);line-height:1.3;color:var(--green);letter-spacing:-.01em}
+.lead{font-size:1.2rem;color:var(--muted);max-width:34em;margin:20px 0 32px}
+.note{margin-top:16px;font-size:.92rem;color:var(--muted)}
+.stage{display:grid;place-items:start center;background:var(--mint);border-radius:28px;padding:40px 24px 0;overflow:hidden;min-height:520px}
+.receipt{width:100%;max-width:330px;background:var(--white);padding:26px 24px 36px;font-size:.92rem;box-shadow:0 18px 40px -18px rgba(11,74,51,.35);
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),95% 100%,90% calc(100% - 12px),85% 100%,80% calc(100% - 12px),75% 100%,70% calc(100% - 12px),65% 100%,60% calc(100% - 12px),55% 100%,50% calc(100% - 12px),45% 100%,40% calc(100% - 12px),35% 100%,30% calc(100% - 12px),25% 100%,20% calc(100% - 12px),15% 100%,10% calc(100% - 12px),5% 100%,0 calc(100% - 12px));
+  animation:print 1.6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes print{from{transform:translateY(-70%)}to{transform:none}}
+.receipt h3{text-align:center;font-size:1.1rem;color:var(--green)}
+.receipt .sub{text-align:center;color:var(--muted);font-size:.8rem;margin-bottom:14px}
+.rows{border-top:1.5px dashed var(--line);border-bottom:1.5px dashed var(--line);padding:10px 0;margin:10px 0}
+.row{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+.row.total{font-weight:800;font-size:1.1rem;color:var(--green)}
+.num{font-variant-numeric:tabular-nums;direction:ltr}
+.qr{display:block;margin:14px auto 6px;width:112px;height:112px;color:var(--ink)}
+.stamp{display:flex;align-items:center;justify-content:center;gap:6px;font-size:.82rem;font-weight:700;color:var(--green)}
+.stamp::before{content:"";width:8px;height:8px;border-radius:50%;background:#2aa56c}
+
+/* ===== FEATURES: bento ===== */
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:20px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:28px;overflow:hidden}
+.card h3{font-size:1.25rem;color:var(--green)}
+.card p{color:var(--muted);margin-top:4px}
+.c-pos{grid-column:span 3;grid-row:span 2;background:var(--mint);border-color:transparent}
+.c-inv,.c-stock{grid-column:span 3}
+.c-sm{grid-column:span 2}
+.ico{width:44px;height:44px;border-radius:12px;background:var(--mint);display:grid;place-items:center;margin-bottom:14px}
+.ico svg{width:24px;height:24px;stroke:var(--green);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.pos-ui{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;margin-top:22px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:#fff;border-radius:12px;padding:10px 12px;font-size:.85rem;font-weight:700;line-height:1.5}
+.tile small{display:block;font-weight:500;color:var(--muted);direction:ltr;text-align:right}
+.cart{background:var(--green);color:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;font-size:.85rem}
+.cart div{display:flex;justify-content:space-between;opacity:.85}
+.cart .t{opacity:1;font-weight:800;font-size:1rem;border-top:1px solid rgba(255,255,255,.25);padding-top:8px;margin-top:auto}
+.cart b{background:#fff;color:var(--green);text-align:center;border-radius:8px;padding:5px;margin-top:6px;font-size:.9rem}
+
+.list{margin-top:16px;display:grid;gap:8px}
+.li{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:.9rem}
+.chip{font-size:.78rem;font-weight:700;border-radius:99px;padding:0 10px}
+.ok{background:#dff3e7;color:#146c43}.wait{background:#e7ebf6;color:#3d4f8f}.bad{background:#fbe4e2;color:#a8342e}
+.stk{display:grid;grid-template-columns:90px 1fr 36px;gap:10px;align-items:center;font-size:.9rem;margin-top:10px}
+.stk .bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden}
+.stk .bar i{display:block;height:100%;background:var(--leaf);border-radius:8px;width:var(--w)}
+.stk .low i{background:var(--amber)}
+.stk .num{text-align:left;color:var(--muted)}
+
+/* ===== DASHBOARD (deep green) ===== */
+.dark{background:var(--deep);color:#e4f1ea;position:relative;overflow:hidden}
+.dark::before{content:"";position:absolute;inset:auto auto -240px -160px;width:640px;height:640px;border-radius:50%;background:radial-gradient(circle,rgba(88,184,139,.28),transparent 65%)}
+.dark .wrap{position:relative}
+.dark h2{color:#fff}
+.dark .sec-lead{color:#a9c8b9}
+.show{display:grid;grid-template-columns:.75fr 1.25fr;gap:56px;align-items:center}
+.pts{list-style:none;padding:0;margin-top:26px;display:grid;gap:14px}
+.pts li{display:grid;grid-template-columns:10px 1fr;gap:14px;align-items:start;color:#cfe4d8}
+.pts li::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--leaf);margin-top:.65em}
+.dash{display:grid;grid-template-columns:130px 1fr;background:var(--paper);color:var(--ink);border-radius:22px;overflow:hidden;box-shadow:0 40px 80px -30px rgba(0,0,0,.7);font-size:.82rem}
+.side{background:#fff;border-left:1px solid var(--line);padding:16px 10px;display:grid;gap:4px;align-content:start}
+.side b{display:flex;align-items:center;gap:6px;color:var(--green);margin-bottom:10px;padding:0 6px}
+.side b i{width:22px;height:22px;border-radius:6px;background:var(--green);color:#fff;font-style:normal;display:grid;place-items:center;font-size:.8rem}
+.side span{padding:5px 8px;border-radius:8px;color:var(--muted)}
+.side .on{background:var(--mint);color:var(--green);font-weight:700}
+.main{padding:16px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;color:var(--muted);font-size:.72rem;line-height:1.5}
+.kpi b{display:block;font-size:1rem;color:var(--ink);font-weight:800;direction:ltr;text-align:right}
+.row2{display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-top:8px}
+.box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.box h4{font-size:.8rem;margin-bottom:8px}
+.bars{display:flex;align-items:flex-end;gap:7px;height:110px;direction:ltr}
+.bars i{flex:1;background:var(--leaf);border-radius:5px 5px 0 0;height:var(--h);transform-origin:bottom;animation:grow 1s ease-out both}
+.bars i:nth-child(5){background:var(--green)}
+@keyframes grow{from{transform:scaleY(0)}}
+.days{display:flex;font-size:.65rem;color:var(--muted);direction:ltr;margin-top:4px}
+.days span{flex:1;text-align:center}
+.donut{width:84px;height:84px;border-radius:50%;margin:4px auto 8px;background:conic-gradient(var(--green) 0 58%,var(--leaf) 58% 86%,#bfe3d0 86%);display:grid;place-items:center}
+.donut::after{content:"";width:50px;height:50px;border-radius:50%;background:#fff}
+.legend{font-size:.68rem;color:var(--muted);display:grid;gap:2px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px}
+
+/* ===== ZATCA flow ===== */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-bottom:56px}
+.node{position:relative;text-align:center;padding:0 12px}
+.node::after{content:"";position:absolute;top:30px;left:calc(-50% + 36px);width:calc(100% - 72px);border-top:2px dashed #aac7b8}
+.node:last-child::after{display:none}
+.node .dotc{width:60px;height:60px;border-radius:50%;background:#fff;border:2px solid var(--green);display:grid;place-items:center;margin:0 auto 12px;position:relative;z-index:1}
+.node:last-child .dotc{background:var(--green)}
+.node:last-child svg{stroke:#fff}
+.node svg{width:26px;height:26px;stroke:var(--green);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.node h3{font-size:1.05rem}
+.node p{color:var(--muted);font-size:.92rem;line-height:1.6}
+.sts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.stt{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 22px;border-top:4px solid var(--c)}
+.stt b{display:block;font-size:1.05rem}
+.stt span{color:var(--muted);font-size:.92rem}
+
+/* ===== business chips ===== */
+.chips{display:flex;flex-wrap:wrap;gap:12px}
+.chips span{padding:10px 22px;border-radius:99px;background:var(--paper);border:1px solid var(--line);font-weight:700;color:var(--green)}
+.two{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px;align-items:center}
+
+/* ===== steps ===== */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.step{background:#fff;border-radius:24px;padding:30px 28px}
+.step em{width:44px;height:44px;border-radius:50%;background:var(--green);color:#fff;font-style:normal;font-weight:800;font-size:1.2rem;display:grid;place-items:center;margin-bottom:18px}
+.step h3{font-size:1.25rem;color:var(--green)}
+.step p{color:var(--muted);margin-top:4px}
+
+/* ===== faq ===== */
+.faqgrid{display:grid;grid-template-columns:.7fr 1.3fr;gap:56px}
+details{border-top:1px solid var(--line);padding:18px 0}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;font-size:1.12rem;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:1.5rem;line-height:1;color:var(--green);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--muted);margin-top:10px}
+
+/* ===== final CTA card ===== */
+.final{background:var(--green);border-radius:32px;padding:64px 32px;text-align:center;color:#d9eee3;position:relative;overflow:hidden}
+.final::before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(88,184,139,.45),transparent 65%);top:-200px;right:-120px}
+.final>*{position:relative}
+.final h2{color:#fff;margin:0 auto}
+.final p{margin-top:10px}
+.final .cta{justify-content:center;margin-top:28px}
+
+footer{background:var(--deep);color:#9db7aa;padding:48px 0 28px;font-size:.95rem}
+.fgrid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:32px}
+footer .brand{color:#fff;margin-bottom:10px}
+footer .brand i{background:var(--leaf);color:var(--deep)}
+footer h4{color:#fff;margin-bottom:8px}
+footer ul{list-style:none;padding:0;display:grid;gap:4px}
+footer a:hover{color:#fff}
+.copy{border-top:1px solid #12301f;margin-top:32px;padding-top:20px;font-size:.88rem}
+
+@media (max-width:900px){
+  .nav ul{display:none}
+  .hero,.show,.two,.faqgrid{grid-template-columns:1fr}
+  .hero,.show,.two,.faqgrid{gap:36px}
+  .bento{grid-template-columns:1fr}
+  .c-pos,.c-inv,.c-stock,.c-sm{grid-column:auto;grid-row:auto}
+  .dash{grid-template-columns:1fr}
+  .side{display:none}
+  .kpis{grid-template-columns:1fr 1fr}
+  .row2{grid-template-columns:1fr}
+  .flow{grid-template-columns:1fr 1fr;row-gap:32px}
+  .node::after{display:none}
+  .sts,.steps{grid-template-columns:1fr}
+  .fgrid{grid-template-columns:1fr}
+  .sec{padding:64px 0}
+}
+@media (max-width:520px){.pos-ui{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<!-- ===== HERO ===== -->
+<div class="s-paper">
+<div class="wrap">
+  <header class="nav">
+    <a class="brand" href="#"><i>٧</i>نظام السابعة</a>
+    <ul>
+      <li><a href="#features">المميزات</a></li>
+      <li><a href="#dashboard">لوحة التحكم</a></li>
+      <li><a href="#zatca">الفوترة الإلكترونية</a></li>
+      <li><a href="#faq">الأسئلة الشائعة</a></li>
+    </ul>
+    <a class="btn btn-primary" href="#trial">ابدأ تجربتك المجانية</a>
+  </header>
+  <main>
+  <div class="hero">
+    <div>
+      <span class="trial">تجربة مجانية لمدة 7 أيام</span>
+      <h1>كل عملية بيع، فاتورة معتمدة في لحظتها.</h1>
+      <p class="lead">نظام السابعة يجمع نقطة البيع والمخزون والعملاء والمحاسبة في شاشة واحدة، ويجهّز فواتيرك للربط مع منصة فاتورة وضريبة القيمة المضافة 15%.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#trial" id="trial">سجّل حسابك الآن</a>
+        <a class="btn btn-ghost" href="#features">تعرّف على المميزات</a>
+      </div>
+      <p class="note">لا حاجة لبطاقة بنكية للبدء.</p>
+    </div>
+    <div class="stage" aria-label="مثال على فاتورة ضريبية مبسطة">
+      <div class="receipt">
+        <h3>بقالة الواحة</h3>
+        <p class="sub">الرقم الضريبي: 3100 0000 0000 003</p>
+        <div class="rows">
+          <div class="row"><span>أرز بسمتي 5 كجم</span><span class="num">38.00</span></div>
+          <div class="row"><span>زيت زيتون 1 لتر</span><span class="num">42.00</span></div>
+          <div class="row"><span>تمر سكري 1 كجم</span><span class="num">30.00</span></div>
+        </div>
+        <div class="row"><span>المجموع قبل الضريبة</span><span class="num">110.00</span></div>
+        <div class="row"><span>ضريبة القيمة المضافة 15%</span><span class="num">16.50</span></div>
+        <div class="row total"><span>الإجمالي (ر.س)</span><span class="num">126.50</span></div>
+        <svg class="qr" id="qr" viewBox="0 0 21 21" shape-rendering="crispEdges" role="img" aria-label="رمز QR للفاتورة"></svg>
+        <div class="stamp">مُرسلة إلى هيئة الزكاة</div>
+      </div>
+    </div>
+  </div>
+  </main>
+</div>
+</div>
+
+<!-- ===== FEATURES ===== -->
+<section class="sec s-white" id="features">
+  <div class="wrap">
+    <div class="head">
+      <h2>كل ما يحتاجه محلك في مكان واحد</h2>
+      <p class="sec-lead">من أول عملية بيع إلى آخر تقرير في الشهر، بدون برامج متفرقة.</p>
+    </div>
+    <div class="bento">
+
+      <div class="card c-pos">
+        <h3>نقاط البيع</h3>
+        <p>شاشة بيع سريعة، دفع نقدي أو بالبطاقة، وإيصال فوري للعميل.</p>
+        <div class="pos-ui" aria-hidden="true">
+          <div class="tiles">
+            <div class="tile">أرز بسمتي<small>38.00</small></div>
+            <div class="tile">زيت زيتون<small>42.00</small></div>
+            <div class="tile">تمر سكري<small>30.00</small></div>
+            <div class="tile">حليب<small>7.00</small></div>
+          </div>
+          <div class="cart">
+            <div><span>أرز بسمتي</span><span class="num">38.00</span></div>
+            <div><span>زيت زيتون</span><span class="num">42.00</span></div>
+            <div><span>تمر سكري</span><span class="num">30.00</span></div>
+            <div class="t"><span>الإجمالي</span><span class="num">126.50</span></div>
+            <b>دفع</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="card c-inv">
+        <h3>الفواتير</h3>
+        <p>إصدار وأرشفة الفواتير الضريبية مع متابعة حالة كل فاتورة.</p>
+        <div class="list" aria-hidden="true">
+          <div class="li"><span>INV-1042</span><span class="chip ok">معتمدة</span></div>
+          <div class="li"><span>INV-1043</span><span class="chip wait">قيد الرفع</span></div>
+          <div class="li"><span>INV-1044</span><span class="chip bad">فشل الإرسال</span></div>
+        </div>
+      </div>
+
+      <div class="card c-stock">
+        <h3>المخزون</h3>
+        <p>الكميات تتحدث مع كل عملية بيع، وتنبيه عند اقتراب النفاد.</p>
+        <div aria-hidden="true">
+          <div class="stk"><span>أرز</span><div class="bar"><i style="--w:82%"></i></div><span class="num">82</span></div>
+          <div class="stk"><span>زيت زيتون</span><div class="bar"><i style="--w:46%"></i></div><span class="num">46</span></div>
+          <div class="stk low"><span>تمر</span><div class="bar"><i style="--w:12%"></i></div><span class="num">6</span></div>
+        </div>
+      </div>
+
+      <div class="card c-sm"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/></svg></div><h3>التصنيفات</h3><p>رتّب منتجاتك في تصنيفات واضحة لتجد ما تريد بلمسة واحدة.</p></div>
+      <div class="card c-sm"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5M16 4.5a3.5 3.5 0 010 7M18 14.8c1.9.7 3.2 2.4 3.5 5.2"/></svg></div><h3>العملاء</h3><p>سجل مشتريات كل عميل وبياناته جاهزة للفاتورة الضريبية.</p></div>
+      <div class="card c-sm"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>المحاسبة والتقارير</h3><p>المبيعات والضريبة المستحقة وصافي الربح في تقارير واضحة.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== DASHBOARD ===== -->
+<section class="sec dark" id="dashboard">
+  <div class="wrap show">
+    <div>
+      <h2>لوحة تحكم تريك يومك بنظرة واحدة</h2>
+      <p class="sec-lead">افتح النظام وشاهد أداء المبيعات والضريبة قبل أن تبدأ يومك.</p>
+      <ul class="pts">
+        <li>إجمالي المبيعات وصافيها وضريبة القيمة المضافة المستحقة</li>
+        <li>اتجاه المبيعات الأسبوعي ومقارنة أيام الأسبوع</li>
+        <li>توزيع المبيعات حسب طريقة الدفع</li>
+        <li>حالة اعتماد الفواتير لدى الهيئة في نفس الصفحة</li>
+      </ul>
+    </div>
+    <div class="dash" aria-label="مثال توضيحي للوحة التحكم">
+      <div class="side">
+        <b><i>٧</i>السابعة</b>
+        <span class="on">الرئيسية</span><span>نقاط البيع</span><span>الفواتير</span><span>المخزون</span><span>التصنيفات</span><span>العملاء</span><span>المحاسبة</span><span>التقارير</span>
+      </div>
+      <div class="main">
+        <div class="kpis">
+          <div class="kpi">إجمالي المبيعات<b>4,820 ر.س</b></div>
+          <div class="kpi">ضريبة القيمة المضافة<b>628.70 ر.س</b></div>
+          <div class="kpi">صافي المبيعات<b>4,191 ر.س</b></div>
+          <div class="kpi">الفواتير الصادرة<b>63</b></div>
+        </div>
+        <div class="row2">
+          <div class="box">
+            <h4>اتجاه المبيعات الأسبوعي</h4>
+            <div class="bars"><i style="--h:42%"></i><i style="--h:60%;animation-delay:.08s"></i><i style="--h:48%;animation-delay:.16s"></i><i style="--h:76%;animation-delay:.24s"></i><i style="--h:94%;animation-delay:.32s"></i><i style="--h:68%;animation-delay:.4s"></i><i style="--h:55%;animation-delay:.48s"></i></div>
+            <div class="days"><span>سبت</span><span>أحد</span><span>اثنين</span><span>ثلاثاء</span><span>أربعاء</span><span>خميس</span><span>جمعة</span></div>
+          </div>
+          <div class="box">
+            <h4>طريقة الدفع</h4>
+            <div class="donut"></div>
+            <div class="legend"><span><i style="background:var(--green)"></i>بطاقة 58%</span><span><i style="background:var(--leaf)"></i>نقدًا 28%</span><span><i style="background:#bfe3d0"></i>أخرى 14%</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== ZATCA ===== -->
+<section class="sec s-paper" id="zatca">
+  <div class="wrap">
+    <div class="head">
+      <h2>من شاشة البيع إلى هيئة الزكاة، بدون خطوات يدوية</h2>
+      <p class="sec-lead">اربط جهازك بمنصة فاتورة بخطوات التهيئة، وتابع حالة كل فاتورة. وإلى أن يكتمل الربط، تستطيع إصدار الفواتير محليًا دون توقف عن البيع.</p>
+    </div>
+    <div class="flow">
+      <div class="node"><div class="dotc"><svg viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6"/></svg></div><h3>عملية بيع</h3><p>تسجّل البيع من شاشة نقطة البيع</p></div>
+      <div class="node"><div class="dotc"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg></div><h3>فاتورة ضريبية</h3><p>تُصدر مع الضريبة ورمز QR</p></div>
+      <div class="node"><div class="dotc"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></div><h3>رفع إلى فاتورة</h3><p>إرسال إلى منصة الهيئة</p></div>
+      <div class="node"><div class="dotc"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h3>اعتماد</h3><p>تظهر معتمدة في لوحة التحكم</p></div>
+    </div>
+    <div class="sts">
+      <div class="stt" style="--c:#2aa56c"><b>معتمدة</b><span>فواتير موثّقة لدى الهيئة</span></div>
+      <div class="stt" style="--c:#6a7fd1"><b>قيد الرفع</b><span>بانتظار المزامنة</span></div>
+      <div class="stt" style="--c:#d9534f"><b>فشل الإرسال</b><span>تتطلب مراجعة</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== BUSINESS TYPES ===== -->
+<section class="sec s-white" id="business">
+  <div class="wrap two">
+    <div>
+      <h2>مناسب لمختلف أنواع الأنشطة</h2>
+      <p class="sec-lead">أي نشاط يبيع للعملاء ويحتاج فاتورة ضريبية، يستفيد من النظام.</p>
+    </div>
+    <div class="chips">
+      <span>المقاهي والمطاعم</span><span>البقالات والمتاجر</span><span>محلات الملابس</span><span>الصيدليات</span><span>الصالونات والخدمات</span><span>الورش والصيانة</span><span>محلات الجوالات</span><span>المخابز والحلويات</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== STEPS ===== -->
+<section class="sec s-mint" id="start">
+  <div class="wrap">
+    <div class="head"><h2>تشغيل متجرك في ثلاث خطوات</h2></div>
+    <div class="steps">
+      <div class="step"><em>1</em><h3>أنشئ حسابك</h3><p>سجّل بياناتك وبيانات منشأتك، وتبدأ تجربتك المجانية فورًا.</p></div>
+      <div class="step"><em>2</em><h3>أضف منتجاتك</h3><p>أدخل الأصناف والأسعار والتصنيفات، أو ابدأ بما لديك.</p></div>
+      <div class="step"><em>3</em><h3>ابدأ البيع</h3><p>افتح شاشة البيع، وكل فاتورة تُحفظ وتُحتسب ضريبتها تلقائيًا.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FAQ + CTA ===== -->
+<section class="sec s-paper" id="faq" style="padding-bottom:64px">
+  <div class="wrap faqgrid">
+    <div><h2>أسئلة شائعة</h2><p class="sec-lead">لم تجد إجابتك؟ ابدأ التجربة المجانية وجرّب بنفسك.</p></div>
+    <div>
+      <details open><summary>هل أحتاج بطاقة بنكية للتجربة المجانية؟</summary><p>لا. تسجّل حسابك وتبدأ مباشرة، والتجربة مدتها 7 أيام.</p></details>
+      <details><summary>هل أستطيع البيع قبل إكمال الربط مع هيئة الزكاة؟</summary><p>نعم. يمكنك إصدار الفواتير محليًا، ثم إكمال خطوات التهيئة والربط مع منصة فاتورة متى كنت جاهزًا.</p></details>
+      <details><summary>كيف أعرف أن فواتيري وصلت إلى الهيئة؟</summary><p>تعرض لوحة التحكم عدد الفواتير المعتمدة، وقيد الرفع، وما فشل إرساله ويحتاج مراجعة.</p></details>
+      <details><summary>هل تُحتسب الضريبة تلقائيًا؟</summary><p>نعم. تُحتسب ضريبة القيمة المضافة 15% على كل عملية بيع وتظهر في الفاتورة والتقارير.</p></details>
+      <details><summary>هل يعمل النظام على الجوال والكمبيوتر؟</summary><p>يعمل من المتصفح على الكمبيوتر واللوحي والجوال، دون تثبيت برامج.</p></details>
+    </div>
+  </div>
+</section>
+<section class="s-paper" style="padding-bottom:96px">
+  <div class="wrap">
+    <div class="final">
+      <h2>جرّب نظام السابعة سبعة أيام مجانًا</h2>
+      <p>ابدأ البيع وإصدار الفواتير الضريبية اليوم.</p>
+      <div class="cta"><a class="btn btn-light" href="#trial">ابدأ الآن</a><a class="btn btn-line" href="#features">راجع المميزات</a></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div><a class="brand" href="#"><i>٧</i>نظام السابعة</a><p>نقطة بيع وفوترة إلكترونية للمنشآت في المملكة العربية السعودية.</p></div>
+      <div><h4>النظام</h4><ul><li><a href="#features">المميزات</a></li><li><a href="#dashboard">لوحة التحكم</a></li><li><a href="#zatca">الفوترة الإلكترونية</a></li></ul></div>
+      <div><h4>المزيد</h4><ul><li><a href="#business">الأنشطة المناسبة</a></li><li><a href="#start">كيف تبدأ</a></li><li><a href="#faq">الأسئلة الشائعة</a></li></ul></div>
+    </div>
+    <p class="copy">© 2026 نظام السابعة. جميع الحقوق محفوظة.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var n=21,s='<rect width="21" height="21" fill="#fff"/>',seed=7;
+  function r(){seed=(seed*9301+49297)%233280;return seed/233280}
+  function finder(x,y){return '<rect x="'+x+'" y="'+y+'" width="7" height="7" fill="currentColor"/><rect x="'+(x+1)+'" y="'+(y+1)+'" width="5" height="5" fill="#fff"/><rect x="'+(x+2)+'" y="'+(y+2)+'" width="3" height="3" fill="currentColor"/>'}
+  for(var y=0;y<n;y++)for(var x=0;x<n;x++){
+    var inF=(x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12);
+    if(!inF&&r()>.5)s+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="currentColor"/>';
+  }
+  document.getElementById('qr').innerHTML=s+finder(0,0)+finder(14,0)+finder(0,14);
+})();
+</script>
+</body>
+</html>
