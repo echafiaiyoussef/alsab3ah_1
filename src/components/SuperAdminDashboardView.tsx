@@ -47,6 +47,7 @@ import {
   saveSupportConfig,
   SupportContactConfig,
   isAccountLocked,
+  isLifetimeFreeEmail,
 } from '../lib/subscriptions';
 
 interface SuperAdminDashboardViewProps {
@@ -165,8 +166,8 @@ export const SuperAdminDashboardView: React.FC<SuperAdminDashboardViewProps> = (
 
   // Action Handlers
   const handleLockToggle = (user: AppUser) => {
-    if (user.role === 'superadmin') {
-      showToast('لا يمكن قفل حساب المشرف العام (Superadmin)', 'error');
+    if (user.role === 'superadmin' || isLifetimeFreeEmail(user.email)) {
+      showToast('لا يمكن قفل هذا الحساب (حساب محمي باشتراك دائم مدى الحياة)', 'error');
       return;
     }
 

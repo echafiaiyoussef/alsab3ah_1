@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { CompanyProfile, ZatcaComplianceCheckResult, ZatcaConfig } from '../types';
 import {
-  generateZatcaCsr,
   generateRealZatcaCsrApi,
   requestComplianceCsid,
   runComplianceInvoiceChecks,
@@ -11,7 +10,6 @@ import {
   verifyZatcaTaxpayerApi,
   validateZatcaTaxpayerProfile,
   validateZatcaOtp,
-  instantCloudActivationApi,
 } from '../utils/zatca';
 import {
   ShieldCheck,
@@ -90,38 +88,24 @@ export const ZatcaSetupWizard: React.FC<ZatcaSetupWizardProps> = ({
     timestamp: string;
   } | null>(null);
 
-  // Generated cryptographic bundle
+  // Generated cryptographic bundle (only populated via genuine OpenSSL server endpoint)
   const [keysBundle, setKeysBundle] = useState<{
     privateKey: string;
     publicKey: string;
     csrPem: string;
     egsSerialNumber: string;
     egsUuid: string;
-  } | null>(() => {
-    try {
-      if (companyProfile.taxNumber || companyProfile.crNumber) {
-        return generateZatcaCsr(companyProfile, environment, 'ALSAB3AH-POS-01');
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  });
+  } | null>(null);
 
   // Sync activeProfile when companyProfile prop or isOpen changes
   React.useEffect(() => {
     setActiveProfile(companyProfile);
     setOtp(companyProfile.zatcaConfig?.otp || '');
     setEnvironment(companyProfile.environment || 'production');
-    if (companyProfile.taxNumber || companyProfile.crNumber) {
-      try {
-        setKeysBundle(generateZatcaCsr(companyProfile, companyProfile.environment || 'production', 'ALSAB3AH-POS-01'));
-      } catch {
-        setKeysBundle(null);
-      }
-    } else {
-      setKeysBundle(null);
-    }
+    setKeysBundle(null);
+    setCurrentStep(1);
+    setLinkingOutcome('idle');
+    setErrorMessage('');
   }, [companyProfile, isOpen]);
 
   // Compliance & Production CSID states
@@ -261,15 +245,32 @@ export const ZatcaSetupWizard: React.FC<ZatcaSetupWizardProps> = ({
 
   // Step 2 -> Full Automated Onboarding & Linking to Production
   const handlePerformFullLinking = async () => {
-    let currentBundle = keysBundle;
-    if (!currentBundle) {
-      currentBundle = await generateRealZatcaCsrApi(activeProfile, environment, egsModel);
-      setKeysBundle(currentBundle);
-    }
-
     setErrorMessage('');
     const cleanOtp = otp.trim().replace(/\D/g, '');
-    
+    const expectedTemplate =
+      environment === 'production'
+        ? 'ZATCA-Code-Signing'
+        : environment === 'sandbox'
+        ? 'TSTZATCA-Code-Signing'
+        : 'PREZATCA-Code-Signing';
+
+    // Validate OTP & Taxpayer Profile first
+    const otpValidation = validateZatcaOtp(cleanOtp);
+    const profileValidation = validateZatcaTaxpayerProfile(activeProfile);
+
+    let currentBundle = keysBundle;
+    if (!currentBundle || !currentBundle.csrPem || currentBundle.csrPem.includes('...') || currentBundle.csrPem.includes('::')) {
+      try {
+        currentBundle = await generateRealZatcaCsrApi(activeProfile, environment, egsModel);
+        setKeysBundle(currentBundle);
+      } catch (csrErr: any) {
+        setErrorMessage(csrErr?.message || 'تعذر توليد طلب الشهادة (CSR) عبر OpenSSL.');
+        setLinkingOutcome('failed');
+        setCurrentStep(3);
+        return;
+      }
+    }
+
     // Create and save snapshot of what information is being submitted to ZATCA
     const snapshot = {
       businessName: activeProfile.nameAr || 'غير محدد',
@@ -287,14 +288,12 @@ export const ZatcaSetupWizard: React.FC<ZatcaSetupWizardProps> = ({
         ? 'https://gw-fatoora.zatca.gov.sa/e-invoicing/core/compliance' 
         : (environment === 'simulation' ? 'https://gw-fatoora.zatca.gov.sa/e-invoicing/simulation/compliance' : 'https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal/compliance'),
       keyAlgorithm: 'ECDSA secp256k1 (SHA-256 with ECDSA)',
-      template: environment === 'production' ? 'ZATCA-Code-Signing' : 'PREZATCA-Code-Signing',
+      template: expectedTemplate,
       csrPem: currentBundle.csrPem,
       timestamp: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }),
     };
     setSubmittedSnapshot(snapshot);
 
-    // Validate OTP using the central validator
-    const otpValidation = validateZatcaOtp(cleanOtp);
     if (!otpValidation.isValid) {
       setErrorMessage(otpValidation.error || 'رمز التحقق OTP غير صالح.');
       setLinkingOutcome('failed');
@@ -302,8 +301,6 @@ export const ZatcaSetupWizard: React.FC<ZatcaSetupWizardProps> = ({
       return;
     }
 
-    // Validate active profile again before submitting
-    const profileValidation = validateZatcaTaxpayerProfile(activeProfile);
     if (!profileValidation.isValid) {
       setErrorMessage(profileValidation.error || 'بيانات المنشأة غير مطابقة لمواصفات هيئة الزكاة.');
       setLinkingOutcome('failed');
@@ -317,13 +314,25 @@ export const ZatcaSetupWizard: React.FC<ZatcaSetupWizardProps> = ({
     try {
       // 1. Request Compliance CSID strictly from ZATCA API
       const complianceRes = await requestComplianceCsid(cleanOtp, currentBundle.csrPem, environment, activeProfile);
-      
-      if (!complianceRes.success || !complianceRes.complianceCsid) {
-        throw new Error(complianceRes.message || 'فشل التحقق من رمز OTP مع بوابة هيئة الزكاة والضريبة والجمارك.');
+
+      if (complianceRes.keysBundle || complianceRes.csrPemUsed) {
+        if (complianceRes.keysBundle) {
+          setKeysBundle(complianceRes.keysBundle);
+        }
+        setSubmittedSnapshot((prev) =>
+          prev
+            ? {
+                ...prev,
+                csrPem: complianceRes.keysBundle?.csrPem || complianceRes.csrPemUsed || prev.csrPem,
+                egsSerialNumber: complianceRes.keysBundle?.egsSerialNumber || prev.egsSerialNumber,
+                egsUuid: complianceRes.keysBundle?.egsUuid || prev.egsUuid,
+              }
+            : prev
+        );
       }
 
-      if (complianceRes.keysBundle) {
-        setKeysBundle(complianceRes.keysBundle);
+      if (!complianceRes.success || !complianceRes.complianceCsid) {
+        throw new Error(complianceRes.message || 'فشل التحقق من رمز OTP مع بوابة هيئة الزكاة والضريبة والجمارك.');
       }
 
       const cCsid = complianceRes.complianceCsid;
@@ -731,7 +740,16 @@ export const ZatcaSetupWizard: React.FC<ZatcaSetupWizardProps> = ({
                       <label className="block text-[#3f4940] font-bold mb-1">تغيير بيئة هيئة الزكاة:</label>
                       <select
                         value={environment}
-                        onChange={(e) => setEnvironment(e.target.value as any)}
+                        onChange={async (e) => {
+                          const newEnv = e.target.value as 'production' | 'simulation' | 'sandbox';
+                          setEnvironment(newEnv);
+                          try {
+                            const refreshed = await generateRealZatcaCsrApi(activeProfile, newEnv, egsModel);
+                            setKeysBundle(refreshed);
+                          } catch {
+                            setKeysBundle(null);
+                          }
+                        }}
                         className="w-full p-2 bg-[#f7f9fb] border border-[#becabd] rounded-lg outline-none text-xs font-semibold"
                       >
                         <option value="production">الإنتاج الحي الرسمي (gw-fatoora.zatca.gov.sa)</option>

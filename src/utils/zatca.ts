@@ -322,22 +322,24 @@ export async function generateRealZatcaCsrApi(
   environment: 'production' | 'simulation' | 'sandbox' = 'production',
   egsModel: string = 'ALSAB3AH-POS-01'
 ): Promise<GeneratedCsrBundle> {
+  const res = await fetch('/api/zatca/generate-csr', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profile, environment, egsModel }),
+  });
+
+  let data: any = null;
   try {
-    const res = await fetch('/api/zatca/generate-csr', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ profile, environment, egsModel }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.success && data.data) {
-        return data.data;
-      }
-    }
-  } catch (err) {
-    console.warn('Fallback to local CSR generator:', err);
+    data = await res.json();
+  } catch {
+    data = null;
   }
-  return generateZatcaCsr(profile, environment, egsModel);
+
+  if (res.ok && data && data.success && data.data?.csrPem) {
+    return data.data;
+  }
+
+  throw new Error(data?.message || 'تعذر توليد طلب توقيع الشهادة (CSR) الحقيقي عبر OpenSSL في الخادم.');
 }
 
 // ============================================================================
@@ -350,6 +352,7 @@ export interface ComplianceCsidResponse {
   complianceSecret?: string;
   complianceRequestId?: string;
   keysBundle?: GeneratedCsrBundle;
+  csrPemUsed?: string;
   message: string;
   statusCode: number;
 }
@@ -412,6 +415,7 @@ export async function requestComplianceCsid(
         complianceSecret: data.secret,
         complianceRequestId: data.requestID ? String(data.requestID) : undefined,
         keysBundle: data.keysBundle,
+        csrPemUsed: data.csrPemUsed,
         message: data.message || 'تم التحقق من رمز OTP وإصدار شهادة الامتثال بنجاح من هيئة الزكاة.',
         statusCode: 200,
       };
@@ -422,6 +426,8 @@ export async function requestComplianceCsid(
         `خطأ من منصة فاتورة (ZATCA ${res.status}): رمز التحقق OTP (${cleanOtp}) غير صالح أو غير مسجل في بوابة هيئة الزكاة أو منتهي الصلاحية.`;
       return {
         success: false,
+        keysBundle: data?.keysBundle,
+        csrPemUsed: data?.csrPemUsed,
         message: errMsg,
         statusCode: data?.statusCode || res.status || 400,
       };

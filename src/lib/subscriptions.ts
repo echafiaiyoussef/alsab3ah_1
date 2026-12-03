@@ -20,6 +20,15 @@ export const DEFAULT_SUPPORT_CONFIG: SupportContactConfig = {
   supportMessage: 'مرحباً، أود تفعيل اشتراكي وفتح قفل الحساب في نظام السابعة للمحاسبة والفاتورة الإلكترونية.',
 };
 
+const LIFETIME_FREE_EMAILS = ['support@seven7tickets.com'];
+
+export function isLifetimeFreeEmail(email?: string): boolean {
+  if (!email) return false;
+  return LIFETIME_FREE_EMAILS.includes(email.trim().toLowerCase());
+}
+
+const LIFETIME_END_DATE = '2099-12-31T23:59:59.000Z';
+
 // Default initial accounts for demonstration & system setup
 const INITIAL_SYSTEM_USERS: AppUser[] = [
   {
@@ -35,6 +44,20 @@ const INITIAL_SYSTEM_USERS: AppUser[] = [
     phone: '0678793039',
     createdAt: new Date(Date.now() - 30 * 86400000).toISOString(),
     notes: 'حساب المشرف العام والمسؤول عن النظام (Superadmin)',
+  },
+  {
+    id: 'b2ac34b1-12ee-47e8-8eee-5c2a10cd2ba7',
+    email: 'support@seven7tickets.com',
+    companyName: 'موسسة التذكرة السابعة لتنظيم المعارض',
+    role: 'user',
+    subscriptionPlan: 'lifetime',
+    subscriptionStatus: 'active',
+    trialStartDate: '2026-12-02T15:07:46.790Z',
+    trialEndDate: LIFETIME_END_DATE,
+    isLocked: false,
+    taxNumber: '311420001500003',
+    createdAt: '2026-12-02T15:07:46.790Z',
+    notes: 'اشتراك مجاني مدى الحياة (Lifetime Free)',
   },
   {
     id: 'demo-trial-active',
@@ -93,6 +116,7 @@ export function getAllUsers(): AppUser[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
+        let modified = false;
         // Ensure root superadmin is always present and accurate
         const superIdx = parsed.findIndex((u: AppUser) => u.email.toLowerCase() === 'seven@superadmin.com' || u.id === 'superadmin-root-01');
         if (superIdx >= 0) {
@@ -101,6 +125,39 @@ export function getAllUsers(): AppUser[] {
           parsed[superIdx].email = 'seven@superadmin.com';
         } else {
           parsed.unshift(INITIAL_SYSTEM_USERS[0]);
+          modified = true;
+        }
+
+        // Ensure lifetime-free accounts (e.g. support@seven7tickets.com) remain unlocked and active forever
+        const lifetimeIdx = parsed.findIndex(
+          (u: AppUser) => isLifetimeFreeEmail(u.email) || u.id === 'b2ac34b1-12ee-47e8-8eee-5c2a10cd2ba7'
+        );
+        if (lifetimeIdx >= 0) {
+          const cur = parsed[lifetimeIdx];
+          if (
+            cur.isLocked ||
+            cur.subscriptionStatus !== 'active' ||
+            cur.subscriptionPlan !== 'lifetime' ||
+            cur.trialEndDate !== LIFETIME_END_DATE
+          ) {
+            parsed[lifetimeIdx] = {
+              ...cur,
+              email: 'support@seven7tickets.com',
+              subscriptionPlan: 'lifetime',
+              subscriptionStatus: 'active',
+              isLocked: false,
+              lockReason: undefined,
+              trialEndDate: LIFETIME_END_DATE,
+              notes: 'اشتراك مجاني مدى الحياة (Lifetime Free)',
+            };
+            modified = true;
+          }
+        } else {
+          parsed.push(INITIAL_SYSTEM_USERS[1]);
+          modified = true;
+        }
+
+        if (modified) {
           saveAllUsers(parsed);
         }
         return parsed;
@@ -140,7 +197,7 @@ export function saveAllUsers(users: AppUser[]): void {
  * Regular accounts are locked if isLocked=true, status='locked', status='expired', or trial date is past.
  */
 export function isAccountLocked(user: AppUser): { isLocked: boolean; reason: string; daysLeft: number } {
-  if (user.role === 'superadmin') {
+  if (user.role === 'superadmin' || isLifetimeFreeEmail(user.email)) {
     return { isLocked: false, reason: '', daysLeft: 9999 };
   }
 
@@ -215,11 +272,14 @@ export function getOrRegisterUserAccount(
     userId === 'superadmin-root-01' ||
     metaObj.role === 'superadmin';
 
+  const isLifetimeFree = isLifetimeFreeEmail(cleanEmail);
+
   if (existingIndex !== -1) {
     const user = users[existingIndex];
     // Check if trial expired and update status
     const lockCheck = isAccountLocked(user);
     const resolvedRole: UserRole = isSuperadminEmail ? 'superadmin' : (user.role === 'superadmin' ? 'superadmin' : (metaObj.role || 'user'));
+    const isExempt = isSuperadminEmail || isLifetimeFree;
 
     const updatedUser: AppUser = {
       ...user,
@@ -227,39 +287,51 @@ export function getOrRegisterUserAccount(
       lastLoginAt: new Date().toISOString(),
       companyName: metaObj.company_name && metaObj.company_name !== 'مؤسسة تجارية' ? metaObj.company_name : user.companyName,
       role: resolvedRole,
-      isLocked: isSuperadminEmail ? false : lockCheck.isLocked,
-      lockReason: isSuperadminEmail ? undefined : (lockCheck.isLocked ? lockCheck.reason : user.lockReason),
-      subscriptionStatus: isSuperadminEmail
+      subscriptionPlan: isLifetimeFree ? 'lifetime' : user.subscriptionPlan,
+      trialEndDate: isLifetimeFree ? LIFETIME_END_DATE : user.trialEndDate,
+      isLocked: isExempt ? false : lockCheck.isLocked,
+      lockReason: isExempt ? undefined : (lockCheck.isLocked ? lockCheck.reason : user.lockReason),
+      subscriptionStatus: isExempt
         ? 'active'
         : lockCheck.isLocked && user.subscriptionStatus === 'trial'
         ? 'locked'
         : user.subscriptionStatus,
+      notes: isLifetimeFree ? 'اشتراك مجاني مدى الحياة (Lifetime Free)' : user.notes,
     };
     users[existingIndex] = updatedUser;
     saveAllUsers(users);
     return updatedUser;
   }
 
-  // Create new user with 7-DAY FREE TRIAL
+  // Create new user with 7-DAY FREE TRIAL (or Lifetime Free for exempted accounts)
   const now = new Date();
   const trialEnd = new Date(now.getTime() + 7 * 86400000); // exactly 7 days
+  const isExemptNew = isSuperadminEmail || isLifetimeFree;
 
   const newUser: AppUser = {
     id: userId,
     email: cleanEmail,
     companyName: metaObj.company_name || (isSuperadminEmail ? 'إدارة منظومة السابعة' : 'منشأة تجارية جديدة'),
     role: isSuperadminEmail ? 'superadmin' : (metaObj.role || 'user'),
-    subscriptionPlan: isSuperadminEmail ? 'lifetime' : 'trial',
-    subscriptionStatus: isSuperadminEmail ? 'active' : 'trial',
+    subscriptionPlan: isExemptNew ? 'lifetime' : 'trial',
+    subscriptionStatus: isExemptNew ? 'active' : 'trial',
     trialStartDate: now.toISOString(),
-    trialEndDate: isSuperadminEmail ? new Date(now.getTime() + 3650 * 86400000).toISOString() : trialEnd.toISOString(),
+    trialEndDate: isSuperadminEmail
+      ? new Date(now.getTime() + 3650 * 86400000).toISOString()
+      : isLifetimeFree
+      ? LIFETIME_END_DATE
+      : trialEnd.toISOString(),
     isLocked: false,
     phone: metaObj.phone || '',
     taxNumber: metaObj.tax_number || '',
     crNumber: metaObj.cr_number || '',
     createdAt: now.toISOString(),
     lastLoginAt: now.toISOString(),
-    notes: isSuperadminEmail ? 'مسؤول النظام الرئيسي' : 'حساب جديد - فترة تجريبية مجانية 7 أيام',
+    notes: isSuperadminEmail
+      ? 'مسؤول النظام الرئيسي'
+      : isLifetimeFree
+      ? 'اشتراك مجاني مدى الحياة (Lifetime Free)'
+      : 'حساب جديد - فترة تجريبية مجانية 7 أيام',
   };
 
   users.unshift(newUser);
@@ -274,6 +346,9 @@ export function lockUserAccount(userId: string, reason?: string): boolean {
   const users = getAllUsers();
   const index = users.findIndex((u) => u.id === userId);
   if (index === -1) return false;
+  if (users[index].role === 'superadmin' || isLifetimeFreeEmail(users[index].email)) {
+    return false;
+  }
 
   users[index].isLocked = true;
   users[index].subscriptionStatus = 'locked';

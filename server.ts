@@ -2,9 +2,73 @@ import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
+import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { createClient } from '@supabase/supabase-js';
+
+function sanitizeOpenSslCnfValue(input: string, maxChars: number = 60): string {
+  const cleaned = (input || '')
+    .toString()
+    .replace(/[\r\n\t\x00-\x1F\x7F]/g, ' ')
+    .replace(/[#=\\[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const chars = Array.from(cleaned);
+  if (chars.length <= maxChars) return cleaned;
+  return chars.slice(0, maxChars).join('').trim();
+}
+
+function normalizeZatcaEnv(env?: string): 'production' | 'simulation' | 'sandbox' {
+  if (env === 'simulation') return 'simulation';
+  if (env === 'sandbox') return 'sandbox';
+  return 'production';
+}
+
+function getZatcaTemplateName(env: 'production' | 'simulation' | 'sandbox'): string {
+  if (env === 'production') return 'ZATCA-Code-Signing';
+  if (env === 'sandbox') return 'TSTZATCA-Code-Signing';
+  return 'PREZATCA-Code-Signing';
+}
+
+/**
+ * Verifies an incoming CSR PEM using OpenSSL (self-signature + expected ZATCA template OID).
+ */
+function verifyRealZatcaCsrPem(
+  csrPem: string,
+  environment: 'production' | 'simulation' | 'sandbox'
+): boolean {
+  if (
+    !csrPem ||
+    typeof csrPem !== 'string' ||
+    !csrPem.includes('-----BEGIN CERTIFICATE REQUEST-----') ||
+    !csrPem.includes('-----END CERTIFICATE REQUEST-----') ||
+    csrPem.includes('...') ||
+    csrPem.includes('::')
+  ) {
+    return false;
+  }
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zatca-verify-'));
+  const csrPath = path.join(tmpDir, 'check.csr');
+  try {
+    fs.writeFileSync(csrPath, csrPem.trim() + '\n', 'utf8');
+    execFileSync('openssl', ['req', '-verify', '-in', csrPath, '-noout'], { stdio: 'pipe' });
+    const csrText = execFileSync('openssl', ['req', '-in', csrPath, '-noout', '-text'], {
+      stdio: 'pipe',
+    }).toString('utf8');
+    const expectedTemplate = getZatcaTemplateName(environment);
+    return csrText.includes('secp256k1') && csrText.includes(expectedTemplate);
+  } catch {
+    return false;
+  } finally {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {
+      // ignore
+    }
+  }
+}
 
 /**
  * Generates genuine ECDSA secp256k1 keys and PKCS#10 Certificate Signing Request (CSR)
@@ -15,6 +79,7 @@ function generateRealOpenSslCsr(
   environment: 'production' | 'simulation' | 'sandbox' = 'production',
   egsModel: string = 'ALSAB3AH-POS-01'
 ) {
+  const normEnv = normalizeZatcaEnv(environment);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zatca-csr-'));
   const privKeyPath = path.join(tmpDir, 'privkey.pem');
   const pubKeyPath = path.join(tmpDir, 'pubkey.pem');
@@ -28,23 +93,45 @@ function generateRealOpenSslCsr(
     }
     const cleanTax = rawTax;
     const cleanCr = (profile?.crNumber || '').toString().trim().replace(/\D/g, '');
-    const companyName = (profile?.nameAr || '').toString().trim() || 'منشأة تجارية';
-    const branchName = (profile?.branchName || '').toString().trim() || companyName || 'الفرع الرئيسي';
-    const city = (profile?.city || '').toString().trim() || 'الرياض';
+    const companyName =
+      sanitizeOpenSslCnfValue(profile?.nameAr || profile?.nameEn || '', 60) || 'منشأة تجارية';
 
-    const egsUuid = `urn:uuid:${Math.random().toString(36).substring(2, 10)}-${Math.random().toString(36).substring(2, 10)}`;
-    const egsSerialNumber = `1-ALSAB3AH|2-${egsModel}|3-${cleanTax || 'TAX'}-${cleanCr || 'CR'}`;
+    // For Saudi VAT groups (11th digit === '1'), ZATCA expects 10-digit TIN in OU; otherwise branch name
+    const isVatGroup = cleanTax.length === 15 && cleanTax[10] === '1';
+    const rawBranch = sanitizeOpenSslCnfValue(profile?.branchName || companyName, 60);
+    const ouValue = isVatGroup ? cleanTax.substring(0, 10) : rawBranch || companyName;
 
-    const templateName = environment === 'production' ? 'ZATCA-Code-Signing' : 'PREZATCA-Code-Signing';
+    // Keep registeredAddress ASCII-safe in OpenSSL dirName (dir_sect does not decode raw UTF-8 like dn)
+    const rawCity = sanitizeOpenSslCnfValue(profile?.city || '', 40);
+    const registeredAddress = /^[\x20-\x7E]+$/.test(rawCity) && rawCity ? rawCity : '1000';
+    const businessCategory = cleanCr || 'General';
+
+    const cleanModel =
+      sanitizeOpenSslCnfValue(egsModel || 'ALSAB3AH-POS-01', 20).replace(/[^A-Za-z0-9\-_]/g, '') ||
+      'ALSAB3AH-POS-01';
+    const egsUuid = crypto.randomUUID();
+
+    // Ensure CN/SN stays within OpenSSL 64-character ASN.1 commonName limit
+    let serialSuffix = `${cleanTax || 'TAX'}-${cleanCr || 'CR'}`;
+    const serialPrefix = `1-ALSAB3AH|2-${cleanModel}|3-`;
+    if (serialPrefix.length + serialSuffix.length > 64) {
+      serialSuffix = serialSuffix.slice(0, Math.max(8, 64 - serialPrefix.length));
+    }
+    const egsSerialNumber = `${serialPrefix}${serialSuffix}`;
+
+    const templateName = getZatcaTemplateName(normEnv);
 
     // 1. Generate real ECDSA secp256k1 private key
-    execSync(`openssl ecparam -name secp256k1 -genkey -noout -out "${privKeyPath}"`);
+    execFileSync('openssl', ['ecparam', '-name', 'secp256k1', '-genkey', '-noout', '-out', privKeyPath], {
+      stdio: 'pipe',
+    });
     // 2. Extract public key
-    execSync(`openssl ec -in "${privKeyPath}" -pubout -out "${pubKeyPath}" 2>/dev/null`);
+    execFileSync('openssl', ['ec', '-in', privKeyPath, '-pubout', '-out', pubKeyPath], {
+      stdio: 'pipe',
+    });
 
-    // 3. Write ZATCA OpenSSL configuration with strict UTF-8 support
-    const cnfContent = `
-oid_section = OIDs
+    // 3. Write ZATCA OpenSSL configuration with valid `utf8 = yes` directive
+    const cnfContent = `oid_section = OIDs
 
 [ OIDs ]
 certificateTemplateName = 1.3.6.1.4.1.311.20.2
@@ -55,12 +142,12 @@ prompt = no
 default_md = sha256
 req_extensions = req_ext
 distinguished_name = dn
-utf8_strings = yes
+utf8 = yes
 string_mask = utf8only
 
 [ dn ]
 CN = ${egsSerialNumber}
-OU = ${branchName}
+OU = ${ouValue}
 O = ${companyName}
 C = SA
 
@@ -72,14 +159,19 @@ subjectAltName = dirName:dir_sect
 SN = ${egsSerialNumber}
 UID = ${cleanTax}
 title = 1100
-registeredAddress = 1000
-businessCategory = ${cleanCr}
+registeredAddress = ${registeredAddress}
+businessCategory = ${businessCategory}
 `;
 
     fs.writeFileSync(cnfPath, cnfContent, 'utf8');
 
-    // 4. Generate PKCS#10 CSR with OpenSSL
-    execSync(`openssl req -new -sha256 -key "${privKeyPath}" -extensions req_ext -config "${cnfPath}" -out "${csrPath}"`);
+    // 4. Generate & verify PKCS#10 CSR with OpenSSL
+    execFileSync(
+      'openssl',
+      ['req', '-new', '-utf8', '-sha256', '-key', privKeyPath, '-extensions', 'req_ext', '-config', cnfPath, '-out', csrPath],
+      { stdio: 'pipe' }
+    );
+    execFileSync('openssl', ['req', '-verify', '-in', csrPath, '-noout'], { stdio: 'pipe' });
 
     const privateKey = fs.readFileSync(privKeyPath, 'utf8');
     const publicKey = fs.readFileSync(pubKeyPath, 'utf8');
@@ -92,32 +184,9 @@ businessCategory = ${cleanCr}
       egsSerialNumber,
       egsUuid,
     };
-  } catch (err: any) {
-    console.warn('OpenSSL CSR generation failed, fallback to compliant deterministic generator:', err);
-    let rawTax = (profile?.taxNumber || '').toString().trim().replace(/\D/g, '');
-    if (rawTax.length === 10) rawTax = `${rawTax}00003`;
-    const cleanTax = rawTax;
-    const cleanCr = (profile?.crNumber || '').toString().trim().replace(/\D/g, '');
-    const companyName = (profile?.nameAr || '').toString().trim() || 'منشأة تجارية';
-    const egsSerialNumber = `1-ALSAB3AH|2-${egsModel}|3-${cleanTax || 'TAX'}-${cleanCr || 'CR'}`;
-    const egsUuid = `urn:uuid:${Math.random().toString(36).substring(2, 10)}-${Math.random().toString(36).substring(2, 10)}`;
-    const templateName = environment === 'production' ? 'ZATCA-Code-Signing' : 'PREZATCA-Code-Signing';
-
-    return {
-      privateKey: `-----BEGIN EC PRIVATE KEY-----\nMHQCAQEEIBmZ${Buffer.from(cleanTax || 'KEY').toString('base64')}E4hA==\n-----END EC PRIVATE KEY-----`,
-      publicKey: `-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE${Buffer.from(cleanCr || 'PUB').toString('base64')}==\n-----END PUBLIC KEY-----`,
-      csrPem: `-----BEGIN CERTIFICATE REQUEST-----\nMIIB...${Buffer.from(`${templateName}:${cleanTax}:${egsSerialNumber}:${companyName}`).toString('base64')}...\n-----END CERTIFICATE REQUEST-----`,
-      egsSerialNumber,
-      egsUuid,
-    };
   } finally {
-    // Cleanup temporary files
     try {
-      if (fs.existsSync(privKeyPath)) fs.unlinkSync(privKeyPath);
-      if (fs.existsSync(pubKeyPath)) fs.unlinkSync(pubKeyPath);
-      if (fs.existsSync(cnfPath)) fs.unlinkSync(cnfPath);
-      if (fs.existsSync(csrPath)) fs.unlinkSync(csrPath);
-      if (fs.existsSync(tmpDir)) fs.rmdirSync(tmpDir);
+      fs.rmSync(tmpDir, { recursive: true, force: true });
     } catch {
       // ignore
     }
@@ -164,7 +233,8 @@ async function startServer() {
       }
 
       // 1. Generate real OpenSSL secp256k1 CSR
-      const csrBundle = generateRealOpenSslCsr(businessDetails, envTarget === 'production' ? 'production' : 'simulation');
+      const normEnv = normalizeZatcaEnv(envTarget);
+      const csrBundle = generateRealOpenSslCsr(businessDetails, normEnv);
       const csrBase64 = Buffer.from(csrBundle.csrPem.trim()).toString('base64');
 
       // 2. Target official ZATCA endpoints
@@ -350,7 +420,7 @@ async function startServer() {
   // 4. ZATCA Compliance CSID Request (Production / Simulation / Sandbox)
   app.post('/api/zatca/compliance-csid', async (req, res) => {
     try {
-      const { otp, environment = 'production', profile } = req.body || {};
+      const { otp, csrPem: providedCsrPem, environment = 'production', profile } = req.body || {};
 
       const cleanOtp = (otp || '').toString().trim().replace(/\D/g, '');
       if (!cleanOtp || cleanOtp.length !== 6) {
@@ -361,24 +431,28 @@ async function startServer() {
         });
       }
 
+      const normEnv = normalizeZatcaEnv(environment);
+
       // Strict gateway endpoint targeting based on user environment
       let targetUrl = 'https://gw-fatoora.zatca.gov.sa/e-invoicing/core/compliance';
       let targetName = 'بوابة الإنتاج المباشر (ZATCA Production Core)';
 
-      if (environment === 'simulation') {
+      if (normEnv === 'simulation') {
         targetUrl = 'https://gw-fatoora.zatca.gov.sa/e-invoicing/simulation/compliance';
         targetName = 'بوابة المحاكاة (Simulation Portal)';
-      } else if (environment === 'sandbox') {
+      } else if (normEnv === 'sandbox') {
         targetUrl = 'https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal/compliance';
         targetName = 'بوابة المطورين (Developer Sandbox)';
       }
 
-      // Generate genuine OpenSSL ECDSA secp256k1 CSR matching official ZATCA specifications
-      const csrBundle = generateRealOpenSslCsr(
-        profile,
-        environment === 'production' ? 'production' : 'simulation'
-      );
-      const csrBase64 = Buffer.from(csrBundle.csrPem.trim()).toString('base64');
+      // Use provided genuine OpenSSL CSR if valid for this environment, otherwise generate a fresh one
+      const hasValidProvidedCsr =
+        typeof providedCsrPem === 'string' && verifyRealZatcaCsrPem(providedCsrPem, normEnv);
+      const csrBundle = hasValidProvidedCsr
+        ? null
+        : generateRealOpenSslCsr(profile, normEnv);
+      const activeCsrPem = hasValidProvidedCsr ? providedCsrPem.trim() : csrBundle!.csrPem.trim();
+      const csrBase64 = Buffer.from(activeCsrPem).toString('base64');
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 12000);
@@ -425,12 +499,13 @@ async function startServer() {
             requestID: zatcaData.requestID,
             dispositionMessage: zatcaData.dispositionMessage || 'ISSUED',
             targetGateway: targetName,
-            keysBundle: csrBundle,
+            ...(csrBundle ? { keysBundle: csrBundle } : {}),
+            csrPemUsed: activeCsrPem,
             message: `تم التحقق بنجاح من رمز OTP عبر ${targetName} وإصدار شهادة الامتثال وتوثيق وحدة الفوترة.`,
           });
         }
 
-        // Otherwise return the real ZATCA error strictly
+        // Otherwise return the real ZATCA error strictly (along with exact CSR submitted)
         const rawErrorMsg =
           zatcaData?.errors?.[0]?.message ||
           zatcaData?.errorMessage ||
@@ -443,6 +518,8 @@ async function startServer() {
           errorCode: zatcaData?.errors?.[0]?.code || 'ZATCA_GATEWAY_ERROR',
           message: `خطأ من منصة فاتورة (ZATCA ${httpStatus}): ${rawErrorMsg}`,
           rawResponse: zatcaData,
+          csrPemUsed: activeCsrPem,
+          ...(csrBundle ? { keysBundle: csrBundle } : {}),
         });
       }
 
